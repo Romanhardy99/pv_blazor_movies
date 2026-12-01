@@ -1,0 +1,27 @@
+﻿@using pv_blazor_movies.Models
+
+<article class="card h-100">
+    @if (!posterFailed && !string.IsNullOrWhiteSpace(Item.Poster) && Item.Poster != "N/A")
+    {
+        <img class="card-img-top"
+             src="@Item.Poster"
+             alt="@Item.Title"
+             @onerror="() => posterFailed = true" />
+    }
+    else
+    {
+        <p class="text-center p-3">Нет постера</p>
+    }
+
+    <div class="card-body">
+        <h3 class="card-title">@(Item.Title) (@Item.Year)</h3>
+        <p class="card-text">@Item.Type</p>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public Movie Item { get; set; } = default!;
+
+    private bool posterFailed;
+}

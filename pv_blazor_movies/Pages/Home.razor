@@ -1,7 +1,107 @@
 ﻿@page "/"
+@using pv_blazor_movies.Components
+@using pv_blazor_movies.Models
+@using System.Net.Http.Json
+@using Microsoft.Extensions.Configuration
+@inject HttpClient Http
+@inject IConfiguration Configuration
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Фильмы</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>Фильмы</h1>
 
-Welcome to your new app.
+<form class="d-flex gap-2 mb-3"
+	  @onsubmit="SearchMoviesAsync"
+	  @onsubmit:preventDefault>
+	<input type="search"
+		   class="form-control"
+		   placeholder="Название фильма"
+		   aria-label="Название фильма"
+		   @bind="searchText"
+		   @bind:event="oninput" />
+
+	<button type="submit" class="btn btn-primary" disabled="@isLoading">
+		Поиск
+	</button>
+</form>
+
+@if(movies.Count > 0)
+{
+	<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+		@foreach (Movie movie in movies)
+		{
+			<div class="col" @key="movie">
+				<MovieCard Item="@movie" />
+			</div>
+		}
+	</div>
+}
+else
+{
+	<p>@message</p>
+}
+
+@code{
+	private string searchText = string.Empty;
+	private bool isLoading;
+	private List<Movie> movies = new();
+	private string message = "Загружаем фильмы..";
+
+	
+    protected override Task OnInitializedAsync()
+    {
+        return LoadMoviesAsync("The Transporter");
+    }
+
+    private Task SearchMoviesAsync()
+    {
+        return LoadMoviesAsync(searchText.Trim());
+    }
+
+    private async Task LoadMoviesAsync(string title)
+    {
+        if (isLoading)
+            return;
+
+        movies.Clear();
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            message = "Введите название фильма.";
+            return;
+        }
+
+        string? apiKey = Configuration["OmdbApiKey"];
+
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            message = "Не найден ключ OMDb. Проверь appsettings.Development.json.";
+            return;
+        }
+
+        isLoading = true;
+        message = "Загружаем фильмы…";
+
+        try
+        {
+            string encodedTitle = Uri.EscapeDataString(title);
+            string url = $"https://www.omdbapi.com/?s={encodedTitle}&apikey={apiKey}";
+
+            MovieSearchResponse? data =
+                await Http.GetFromJsonAsync<MovieSearchResponse>(url);
+
+            movies = data?.Search ?? new List<Movie>();
+
+            if (movies.Count == 0)
+                message = "OMDb не вернул фильмы по этому запросу.";
+        }
+        catch (HttpRequestException)
+        {
+            message = "Не удалось загрузить фильмы. Попробуйте ещё раз.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
